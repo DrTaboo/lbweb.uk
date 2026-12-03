@@ -8,3 +8,5 @@ exiftool.exe
 git commands.md
 *.uk
 *.option
+package-lock.json
+package.json
