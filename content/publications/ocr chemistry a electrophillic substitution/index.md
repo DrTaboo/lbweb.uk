@@ -16,4 +16,4 @@ Here are some detailed notes covering Electrophillic Substitution of Benzene, an
 These are rough(ish) notes and spelling errors may be found.
 I hope you enjoy it!
 
-{{< pdf-viewer "/pdfs/ocr-chemistry-a-electrophillic-sub-notes.pdf" >}}
+{{< pdf-viewer src="/pdfs/ocr-chemistry-a-electrophillic-sub-notes.pdf" >}}

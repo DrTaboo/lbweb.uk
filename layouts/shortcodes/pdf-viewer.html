@@ -1,101 +1,388 @@
+{{- $rawSrc := "" -}}
+{{- if .IsNamedParams -}}
+  {{- $rawSrc = .Get "src" -}}
+{{- else -}}
+  {{- $rawSrc = .Get 0 -}}
+{{- end -}}
+{{- $src := $rawSrc | relURL -}}
+{{- $id := printf "pdf-%d" .Ordinal -}}
+
 <style>
-.pdf-wrapper {
+  .pdf-wrapper,
+  .pdf-wrapper * {
+    box-sizing: border-box;
+  }
+
+  .pdf-wrapper {
     width: 100%;
     margin: 1.5rem 0;
-}
-.pdf-header-actions {
-    width: 100%;
+  }
+
+  .pdf-header-actions,
+  .pdf-page-controls {
     display: flex;
-    justify-content: flex-end;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
-    margin-bottom: 8px;
-}
-.pdf-action-btn {
+  }
+
+  .pdf-header-actions {
+    margin-bottom: 10px;
+  }
+
+  .pdf-page-controls {
+    margin-right: auto;
+  }
+
+  .pdf-action-btn {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    color: currentColor;
-    padding: 6px 14px;
+    background: rgba(255,255,255,.05);
+    border: 1px solid rgba(255,255,255,.1);
+    color: inherit;
+    padding: 7px 12px;
     border-radius: 8px;
     font-size: 13px;
     font-weight: 500;
     text-decoration: none;
     cursor: pointer;
-    transition: background 0.15s, border-color 0.15s;
-}
-.pdf-action-btn:hover {
+    transition: background .15s, border-color .15s;
+  }
+
+  .pdf-action-btn:disabled {
+    opacity: .4;
+    cursor: not-allowed;
+  }
+
+  .pdf-action-btn:not(:disabled):hover {
     background: #f43f5e;
-    color: #fff;
+    color: white;
     border-color: transparent;
-}
-.pdf-container {
+  }
+
+  .pdf-status {
+    font-size: 13px;
+    white-space: nowrap;
+    opacity: .85;
+  }
+
+  .pdf-container {
     position: relative;
     width: 100%;
-    height: 85vh;
-    min-height: 650px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    height: 82.5vh;
+    min-height: 400px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid rgba(255,255,255,.1);
     border-radius: 12px;
-    overflow: hidden;
-}
-.pdf-container iframe {
-    width: 100%;
-    height: 100%;
-    border: none;
-    background: #e5e5e5;
-}
-.mobile-pdf-fallback {
-    display: none;
-    text-align: center;
-    padding: 25px;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px dashed rgba(255, 255, 255, 0.15);
-    border-radius: 12px;
-}
-@media (max-width: 768px) {
-    .pdf-header-actions, .pdf-container { display: none; }
-    .mobile-pdf-fallback { display: block; }
-}
+    padding: 12px;
+    background: rgba(255,255,255,.02);
+  }
+
+  .pdf-pages {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: fit-content;
+  }
+
+  .pdf-page {
+    flex: 0 0 auto;
+    width: fit-content;
+    margin: 0 auto 16px;
+    background: white;
+    box-shadow: 0 2px 12px rgba(0,0,0,.2);
+  }
+
+  .pdf-page canvas {
+    display: block;
+  }
+
+  .pdf-bottom-controls {
+    margin-top: 10px;
+  }
+
+  @media (max-width: 768px) {
+    .pdf-container {
+      height: 70vh;
+      min-height: 350px;
+      padding: 6px;
+      border-radius: 8px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .pdf-header-actions {
+      gap: 6px;
+    }
+
+    .pdf-action-btn {
+      padding: 7px 9px;
+      font-size: 12px;
+    }
+
+    .pdf-status {
+      font-size: 12px;
+    }
+
+    .pdf-page {
+      margin-bottom: 10px;
+    }
+  }
 </style>
 
-<div class="pdf-wrapper">
-    <!-- Header Actions -->
-    <div class="pdf-header-actions">
-        <button onclick="printIframePDF()" class="pdf-action-btn" title="Print Document">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
-            Print
-        </button>
+<div id="{{ $id }}" class="pdf-wrapper">
 
-        <a href="{{ .Get 0 }}" download class="pdf-action-btn" title="Download Document">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-            Download
-        </a>
+  <div class="pdf-header-actions">
+    <div class="pdf-page-controls">
+      <button type="button" class="pdf-action-btn pdf-prev" disabled>Prev.</button>
+      <span class="pdf-status">Loading PDF...</span>
+      <button type="button" class="pdf-action-btn pdf-next" disabled>Next</button>
     </div>
 
-    <!-- Document Container -->
-    <div class="pdf-container">
-        <iframe id="pdf-document-iframe" src="{{ .Get 0 }}#toolbar=0&navpanes=0"></iframe>
-    </div>
+    <button type="button" class="pdf-action-btn pdf-zoom-out">🔍︎ −</button>
+    <button type="button" class="pdf-action-btn pdf-zoom-in">🔍︎ +</button>
 
-    <!-- Mobile View Container -->
-    <div class="mobile-pdf-fallback">
-        <p style="margin-bottom: 15px; font-size: 14px; opacity: 0.8;">
-            Previewing PDFs directly is limited on mobile devices.
-        </p>
-        <a href="{{ .Get 0 }}" download class="hover:opacity-90" 
-           style="background: #f43f5e; color: #fff; padding: 10px 20px; border-radius: 8px; display: inline-block; font-size: 14px; font-weight: bold; text-decoration: none; transition: opacity 0.15s;">
-            Open / Download Document (PDF)
-        </a>
-    </div>
+    <a href="{{ $src }}" target="_blank" rel="noopener"
+       class="pdf-action-btn">Open ↗</a>
+
+    <a href="{{ $src }}" download
+       class="pdf-action-btn">Download</a>
+  </div>
+
+  <div class="pdf-container">
+    <div class="pdf-pages"></div>
+  </div>
+
+  <div class="pdf-page-controls pdf-bottom-controls">
+    <button type="button" class="pdf-action-btn pdf-prev" disabled>Prev.</button>
+    <span class="pdf-status">Loading PDF...</span>
+    <button type="button" class="pdf-action-btn pdf-next" disabled>Next</button>
+  </div>
+
 </div>
 
-<script>
-function printIframePDF() {
-    const iframe = document.getElementById('pdf-document-iframe');
-    if (iframe) {
-        iframe.contentWindow.focus();
-        iframe.contentWindow.print();
+<script type="module">
+  import * as pdfjsLib from '{{ "pdfjs/pdf.min.mjs" | relURL }}';
+
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    '{{ "pdfjs/pdf.worker.min.mjs" | relURL }}';
+
+  const root = document.getElementById('{{ $id }}');
+  const srcUrl = '{{ $src }}';
+
+  const stage = root.querySelector('.pdf-container');
+  const pagesContainer = root.querySelector('.pdf-pages');
+
+  const prevBtns = root.querySelectorAll('.pdf-prev');
+  const nextBtns = root.querySelectorAll('.pdf-next');
+  const statusEls = root.querySelectorAll('.pdf-status');
+
+  const zoomIn = root.querySelector('.pdf-zoom-in');
+  const zoomOut = root.querySelector('.pdf-zoom-out');
+
+  let pdfDoc = null;
+  let pageNum = 1;
+  let zoom = 1;
+  let rendering = false;
+  let resizeTimer;
+
+  const MIN_ZOOM = 0.5;
+  const MAX_ZOOM = 3.0;
+  const ZOOM_STEP = 0.25;
+  const QUALITY_BOOST = 1.5;
+
+  const pageElements = [];
+
+  function updateControls() {
+    statusEls.forEach(el => {
+      el.textContent = pdfDoc
+        ? `Page ${pageNum} of ${pdfDoc.numPages} (${Math.round(zoom * 100)}%)`
+        : 'Loading PDF...';
+    });
+
+    prevBtns.forEach(btn => {
+      btn.disabled = !pdfDoc || pageNum <= 1;
+    });
+
+    nextBtns.forEach(btn => {
+      btn.disabled = !pdfDoc || pageNum >= pdfDoc.numPages;
+    });
+
+    zoomOut.disabled = zoom <= MIN_ZOOM;
+    zoomIn.disabled = zoom >= MAX_ZOOM;
+  }
+
+  function goToPage(num) {
+    if (!pdfDoc) return;
+
+    pageNum = Math.max(1, Math.min(num, pdfDoc.numPages));
+
+    const target = pageElements[pageNum - 1];
+
+    if (target) {
+      stage.scrollTo({
+        top: target.offsetTop - stage.offsetTop + stage.scrollTop - 12,
+        behavior: 'smooth'
+      });
     }
-}
+
+    updateControls();
+  }
+
+  async function renderAllPages() {
+    if (!pdfDoc || rendering) return;
+
+    rendering = true;
+
+    const oldScrollTop = stage.scrollTop;
+    const oldScrollLeft = stage.scrollLeft;
+
+    pagesContainer.innerHTML = '';
+    pageElements.length = 0;
+
+    try {
+      const dpr = window.devicePixelRatio || 1;
+      const renderMultiplier = dpr * QUALITY_BOOST;
+
+      const styles = getComputedStyle(stage);
+      const availableWidth = Math.max(
+        stage.clientWidth -
+        parseFloat(styles.paddingLeft) -
+        parseFloat(styles.paddingRight) -
+        18,
+        200
+      );
+
+      for (let i = 1; i <= pdfDoc.numPages; i++) {
+        const page = await pdfDoc.getPage(i);
+        const originalViewport = page.getViewport({ scale: 1 });
+
+        const fitScale = availableWidth / originalViewport.width;
+        const displayScale = fitScale * zoom;
+        const viewport = page.getViewport({ scale: displayScale });
+
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+
+        context.imageSmoothingEnabled = true;
+        context.imageSmoothingQuality = 'high';
+
+        const cssWidth = Math.round(viewport.width);
+        const cssHeight = Math.round(viewport.height);
+
+        const pixelWidth = Math.round(cssWidth * renderMultiplier);
+        const pixelHeight = Math.round(cssHeight * renderMultiplier);
+
+        canvas.width = pixelWidth;
+        canvas.height = pixelHeight;
+
+        canvas.style.width = `${cssWidth}px`;
+        canvas.style.height = `${cssHeight}px`;
+
+        const pageElement = document.createElement('div');
+        pageElement.className = 'pdf-page';
+        pageElement.appendChild(canvas);
+
+        pagesContainer.appendChild(pageElement);
+        pageElements.push(pageElement);
+
+        const scaleX = pixelWidth / viewport.width;
+        const scaleY = pixelHeight / viewport.height;
+
+        await page.render({
+          canvasContext: context,
+          viewport: viewport,
+          transform: [scaleX, 0, 0, scaleY, 0, 0]
+        }).promise;
+      }
+
+      stage.scrollTop = oldScrollTop;
+      stage.scrollLeft = oldScrollLeft;
+      updateControls();
+
+    } catch (err) {
+      console.error('PDF.js rendering error:', err);
+      statusEls.forEach(el => {
+        el.textContent = 'Error rendering PDF.';
+      });
+    } finally {
+      rendering = false;
+    }
+  }
+
+  function updateVisiblePage() {
+    if (!pageElements.length) return;
+
+    const stageRect = stage.getBoundingClientRect();
+    const centre = stageRect.top + stageRect.height / 2;
+
+    let closestPage = 0;
+    let closestDistance = Infinity;
+
+    pageElements.forEach((element, index) => {
+      const rect = element.getBoundingClientRect();
+      const pageCentre = rect.top + rect.height / 2;
+      const distance = Math.abs(centre - pageCentre);
+
+      if (distance < closestDistance) {
+        closestDistance = distance;
+        closestPage = index;
+      }
+    });
+
+    pageNum = closestPage + 1;
+    updateControls();
+  }
+
+  prevBtns.forEach(btn => {
+    btn.addEventListener('click', () => goToPage(pageNum - 1));
+  });
+
+  nextBtns.forEach(btn => {
+    btn.addEventListener('click', () => goToPage(pageNum + 1));
+  });
+
+  zoomIn.addEventListener('click', async () => {
+    if (zoom < MAX_ZOOM) {
+      zoom = Math.min(MAX_ZOOM, zoom + ZOOM_STEP);
+      await renderAllPages();
+    }
+  });
+
+  zoomOut.addEventListener('click', async () => {
+    if (zoom > MIN_ZOOM) {
+      zoom = Math.max(MIN_ZOOM, zoom - ZOOM_STEP);
+      await renderAllPages();
+    }
+  });
+
+  stage.addEventListener('scroll', updateVisiblePage);
+
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+
+    resizeTimer = setTimeout(() => {
+      if (pdfDoc) renderAllPages();
+    }, 250);
+  });
+
+  updateControls();
+
+  try {
+    pdfDoc = await pdfjsLib.getDocument({
+      url: srcUrl
+    }).promise;
+
+    await renderAllPages();
+    updateVisiblePage();
+
+  } catch (err) {
+    console.error('PDF.js loading error:', err);
+
+    statusEls.forEach(el => {
+      el.textContent = `Could not load PDF: ${err.message}`;
+    });
+  }
 </script>

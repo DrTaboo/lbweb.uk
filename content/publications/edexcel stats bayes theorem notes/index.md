@@ -16,4 +16,4 @@ I thought I'd upload some of my notes regarding Bayes' Theorem for anyone attemp
 These are rough(ish) notes and spelling errors may be found. 
 I hope you enjoy it!
 
-{{< pdf-viewer "/pdfs/bayes-theorem-notes-1-flattened.pdf" >}}
+{{< pdf-viewer src="/pdfs/bayes-theorem-notes-1-flattened.pdf" >}}

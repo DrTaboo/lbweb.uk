@@ -1,1 +1,6 @@
 <script defer src="https://umamianalytics.lbweb.uk/getinfo" data-website-id="90dbf046-49e2-4f49-ba5c-881035b422df" data-performance="true"></script> <script defer src="/js/umami-stats.js"></script>
+<script type="module">
+  import 'https://cdn.jsdelivr.net/npm/@embedpdf/viewer@3/dist/embedpdf.js';
+  import { config } from '/js/embedpdf-config.js';
+  document.getElementById('viewer').config = config;
+</script>
